@@ -1,0 +1,30 @@
+schemaVersion: 1
+id: first-beat-from-agent
+title: Первый бит от агента
+summary: Физическая последовательность для загруженной drum-программы.
+steps:
+  - title: Главный экран
+    instruction: Нажмите MAIN.
+    control: main
+    action: press
+    duration: 2200
+  - title: Включить запись
+    instruction: Нажмите REC.
+    control: rec
+    action: press
+    duration: 2200
+  - title: Запустить с начала
+    instruction: Нажмите PLAY START.
+    control: play-start
+    action: press
+    duration: 2600
+  - title: Первый удар
+    instruction: Ударьте PAD 1.
+    control: pad-1
+    action: press
+    duration: 1400
+  - title: Сохранить
+    instruction: Удерживайте SHIFT и нажмите BROWSE.
+    control: save
+    action: hold
+    duration: 3000

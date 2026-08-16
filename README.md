@@ -1,0 +1,142 @@
+# MPC One Tutor
+
+![MPC One Tutor](public/og.png)
+
+Интерактивная карта Akai MPC One+ для обучения рядом с реальным устройством. Tutor подсвечивает нужные физические кнопки, пэды, энкодеры и точки на сенсорном экране. Последовательность можно задать простым JSON или YAML — вручную, из другого приложения или ИИ‑агентом.
+
+## Что уже есть
+
+- точная квадратная разметка MPC One+, выверенная по фотографии реального устройства;
+- режимы «Схема», «Наложение 50%» и «Фото»;
+- 16 пэдов, все аппаратные кнопки, Q‑Link, Data Dial и экран как отдельные программные ручки;
+- подсветка одиночных действий и сочетаний, направления вращения и точки касания экрана;
+- ручной переход по шагам и автопоказ с индивидуальной длительностью шага;
+- четыре встроенных урока;
+- адаптивная раскладка, масштабирование и панорамирование на телефоне;
+- импорт JSON/YAML, URL-параметр, `postMessage` и JavaScript API;
+- русскоязычный интерфейс и доступное управление с клавиатуры.
+
+## Запуск
+
+Требуется Node.js 22.13+.
+
+```bash
+npm install
+npm run dev
+```
+
+Откройте `http://localhost:3000`.
+
+Проверка production-сборки:
+
+```bash
+npm test
+npm run build
+```
+
+## Формат сценария
+
+```yaml
+schemaVersion: 1
+id: save-project
+title: Сохранить проект
+summary: Короткая последовательность от агента
+steps:
+  - title: Открыть Main
+    instruction: Нажмите MAIN.
+    control: main
+    action: press
+    duration: 2200
+
+  - title: Сохранить
+    instruction: Удерживайте SHIFT и нажмите BROWSE.
+    control: save
+    action: hold
+    duration: 3000
+```
+
+`control` принимает одну строку, `controls` — массив для одновременного сочетания. Действия: `press`, `hold`, `turn`, `tap`. Для вращения можно добавить `direction: clockwise` или `counterclockwise`.
+
+Касание экрана задаётся нормализованными координатами от `0` до `1`:
+
+```yaml
+- title: Нажать Load
+  instruction: Коснитесь Load справа внизу.
+  control: screen
+  action: tap
+  screen:
+    x: 0.86
+    y: 0.86
+    label: Load
+```
+
+Полный пример: [`examples/first-beat.yaml`](examples/first-beat.yaml).
+
+## Control ID
+
+Основные:
+
+```text
+screen
+main, menu, browse, track-mix, track-mute, next-seq, tap-tempo, undo, shift
+step-seq, tc, sampler, sample-edit, program-edit
+rec, over-dub, stop, play, play-start
+data-dial, dial-minus, dial-plus
+q-link, q-link-1, q-link-2, q-link-3, q-link-4
+bank-a, bank-b, bank-c, bank-d, bank-e, bank-f, bank-g, bank-h
+pad-1 ... pad-16
+full-level, 16-levels, copy, erase, note-repeat
+```
+
+Псевдонимы вторых функций автоматически подсвечивают `SHIFT` вместе с физической кнопкой:
+
+```text
+half-level, notes, delete, latch
+grid, save, pad-mix, pad-mute, xyfx, prefs, global, redo
+automation, tc-on-off, looper, q-link-edit, midi-control
+bank-e, bank-f, bank-g, bank-h
+```
+
+## API для агента
+
+После загрузки страницы доступен объект:
+
+```js
+window.MPCTutor.load(tutorialObject);
+window.MPCTutor.play();
+window.MPCTutor.pause();
+window.MPCTutor.next();
+window.MPCTutor.previous();
+window.MPCTutor.controls();
+```
+
+Можно отправить сценарий из iframe или browser automation:
+
+```js
+window.postMessage({
+  type: "mpc-tutor:load",
+  tutorial: tutorialObject
+}, "*");
+```
+
+Или передать URL-encoded JSON в `?sequence=...`.
+
+В самом приложении кнопка «Промпт агенту» копирует компактную спецификацию формата и всех ручек.
+
+## Проверка геометрии
+
+Исходная пользовательская фотография была перспективно выправлена до квадратной поверхности устройства. Все интерактивные зоны размечены в процентах от этой поверхности. В режиме «Наложение» фотография видна с 54% прозрачности под интерактивной схемой — это позволяет визуально проверять совпадение каждой кнопки, пэда и энкодера.
+
+![Контрольное наложение разметки на фотографию](docs/screenshots/alignment-overlay.png)
+
+Мобильный контрольный рендер: [`docs/screenshots/mobile.png`](docs/screenshots/mobile.png).
+
+Аппаратная раскладка дополнительно проверена по официальному руководству Akai MPC. Координаты точек на сенсорном экране являются учебными: экранный интерфейс может отличаться между MPC 2 и MPC 3.
+
+## Вклад в проект
+
+Issues и pull requests приветствуются. Для нового урока достаточно добавить YAML-пример или предложить изменение встроенного пресета.
+
+## Лицензия и товарные знаки
+
+Код и включённые проектные материалы распространяются по лицензии [MIT](LICENSE). Akai, MPC и MPC One являются товарными знаками их владельцев. Проект не аффилирован с Akai Professional или inMusic. Фотография устройства предоставлена владельцем проекта для этой open-source реализации.
