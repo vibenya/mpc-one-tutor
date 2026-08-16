@@ -1,0 +1,185 @@
+schemaVersion: 1
+id: acoustic-instrument-looper
+title: "Looper: акустический инструмент"
+summary: Безопасно подключите гитару или клавиши, запишите синхронную петлю, добавьте второй слой и перенесите результат на пэд.
+estimatedMinutes: 12
+steps:
+  - id: looper-safety
+    title: Сначала уберите громкость
+    instruction: Перед подключением опустите громкость источника, MPC и колонок. Это защищает слух и оборудование от щелчков и обратной связи.
+    control: screen
+    action: tap
+    duration: 4200
+    note: Подключайте и отключайте кабели только на приглушённой системе.
+
+  - id: looper-connect
+    title: Подключите источник правильно
+    instruction: "Микрофон подключите к предусилителю или микшеру, а их линейный выход — к LINE IN MPC; другой вариант — совместимый USB-аудиоинтерфейс, выбранный в настройках MPC. Пассивный звукосниматель гитары сначала заведите в DI или инструментальный вход предусилителя. Клавиши с линейным выходом можно подключить к LINE IN MPC."
+    control: screen
+    action: tap
+    duration: 6500
+    note: У MPC One+ нет штатного микрофонного предусилителя и фантомного питания. Не подключайте конденсаторный микрофон прямо к LINE IN.
+
+  - id: looper-headphones
+    title: Наденьте наушники
+    instruction: Для живого мониторинга используйте наушники и оставьте колонки приглушёнными, особенно при записи через микрофон.
+    control: screen
+    action: tap
+    duration: 3800
+    note: Так микрофон не поймает звук колонок и не создаст опасную обратную связь.
+
+  - id: looper-tempo
+    title: Задайте темп
+    instruction: Равномерно нажмите TAP TEMPO четыре раза в желаемом пульсе. Для первой петли попробуйте 80 BPM.
+    control: tap-tempo
+    action: press
+    duration: 4200
+
+  - id: looper-main
+    title: Вернитесь на главный экран
+    instruction: Нажмите MAIN, чтобы открыть главный экран проекта перед настройкой метронома.
+    control: main
+    action: press
+    duration: 2800
+
+  - id: looper-count-in
+    title: Включите отсчёт
+    instruction: На главном экране откройте настройки метронома и установите Count-In в Record или Record + Play. Включите клик, чтобы услышать подготовительный такт.
+    control: screen
+    action: tap
+    duration: 5200
+    note: Названия и положение элементов метронома могут отличаться в MPC 2 и MPC 3, поэтому ориентируйтесь по текстовым подписям.
+
+  - id: looper-open
+    title: Откройте Looper
+    instruction: Удерживайте SHIFT и нажмите SAMPLER — вторичная функция LOOPER подписана под кнопкой.
+    control: looper
+    action: hold
+    duration: 3600
+
+  - id: looper-input
+    title: Выберите вход и канал
+    instruction: В Looper коснитесь Input Source и выберите физический вход, куда подан сигнал. Для одного микрофона или одной гитары выберите соответствующий Mono-вход; для стереоклавиш — пару входов и Stereo.
+    control: screen
+    action: tap
+    duration: 5600
+    note: Не выбирайте Resample — он предназначен для внутреннего сигнала MPC.
+
+  - id: looper-monitor
+    title: Настройте Monitor
+    instruction: Коснитесь Monitor и включите входной мониторинг. Убедитесь в наушниках, что инструмент слышен, а колонки всё ещё приглушены.
+    control: screen
+    action: tap
+    duration: 4600
+    note: Если появляется свист или гул, немедленно выключите Monitor или снизьте громкость.
+
+  - id: looper-level
+    title: Выставьте безопасный уровень
+    instruction: Играйте самые громкие ноты, смотрите на входной индикатор и медленно поднимайте задний REC VOL или выход предусилителя. Добейтесь уверенного сигнала без красных пиков и клиппинга.
+    control: screen
+    action: tap
+    duration: 6000
+    note: Лучше оставить запас по уровню, чем испортить запись необратимым цифровым перегрузом.
+
+  - id: looper-bars
+    title: Задайте длину петли
+    instruction: Коснитесь Bars и установите 4 такта. Looper завершит каждый круг ровно через эту длину независимо от сыгранной фразы.
+    control: screen
+    action: tap
+    duration: 4200
+
+  - id: looper-threshold
+    title: Проверьте Threshold
+    instruction: Пока Sync выключен, настройте Threshold чуть выше фонового шума. Слишком высокий порог обрежет начало ноты, слишком низкий запустит запись раньше времени.
+    control: screen
+    action: tap
+    duration: 5200
+    note: Threshold запускает запись от входного сигнала только при Sync Off; для синхронной записи дальше включим Sync.
+
+  - id: looper-sync
+    title: Синхронизируйте Looper
+    instruction: Коснитесь Sync и включите его. Теперь Looper дождётся первого такта последовательности и сохранит заданные 4 такта в темпе проекта.
+    control: screen
+    action: tap
+    duration: 4400
+
+  - id: looper-record-to
+    title: Выберите Overdub
+    instruction: Коснитесь Record To и выберите Overdub. Этот режим сохраняет записанное при следующих проходах, тогда как Replace перезаписывает петлю.
+    control: screen
+    action: tap
+    duration: 4500
+
+  - id: looper-arm
+    title: Подготовьте запись
+    instruction: Коснитесь экранной кнопки Rec или Record в правом нижнем углу Looper, чтобы поставить его в ожидание записи.
+    control: screen
+    action: tap
+    duration: 3800
+    note: Это экранная кнопка Looper, а не красная аппаратная REC в транспортной секции.
+
+  - id: looper-first-layer
+    title: Запишите первый слой
+    instruction: Нажмите PLAY START. После отсчёта сыграйте простую фразу на 4 такта; Looper начнёт запись на первой доле первого такта.
+    control: play-start
+    action: press
+    duration: 7600
+
+  - id: looper-close-first-layer
+    title: Закройте первый слой
+    instruction: В конце четвёртого такта коснитесь экранной кнопки Overdub. Запись первого слоя остановится, а готовая петля продолжит играть.
+    control: screen
+    action: tap
+    duration: 4600
+
+  - id: looper-overdub-start
+    title: Добавьте второй слой
+    instruction: Коснитесь экранной кнопки Overdub, дождитесь начала следующего круга и сыграйте редкий второй голос — например, отдельные ноты или перкуссию по корпусу гитары.
+    control: screen
+    action: tap
+    duration: 7000
+    note: Для сохранения первого слоя используйте Overdub, не Replace.
+
+  - id: looper-overdub-stop
+    title: Завершите Overdub
+    instruction: Коснитесь Overdub ещё раз в конце круга. Второй слой останется в петле, а запись прекратится.
+    control: screen
+    action: tap
+    duration: 4200
+
+  - id: looper-stop
+    title: Остановите транспорт
+    instruction: Нажмите STOP, чтобы остановить синхронизированную последовательность и запись.
+    control: stop
+    action: press
+    duration: 3000
+
+  - id: looper-playback
+    title: Прослушайте петлю
+    instruction: Коснитесь экранной кнопки Play в Looper. Проверьте стык начала и конца, баланс слоёв и отсутствие перегруза; коснитесь её снова для остановки.
+    control: screen
+    action: tap
+    duration: 5600
+
+  - id: looper-export
+    title: Откройте Export
+    instruction: Коснитесь Export. В MPC 2 выберите экспорт как Sample; в MPC 3 также можно выбрать перенос в Audio Track, если этот вариант показан в вашем меню.
+    control: screen
+    action: tap
+    duration: 4800
+    note: Экранные варианты зависят от версии прошивки, поэтому координата намеренно не задана.
+
+  - id: looper-assign-pad
+    title: Назначьте петлю на пэд
+    instruction: В окне Export задайте имя, выберите Drum-программу и нажмите PAD 8 в поле Assign to Pad. Затем коснитесь Do It — петля попадёт в sample pool и на выбранный пэд.
+    control: pad-8
+    action: press
+    duration: 6200
+    note: Если вы выбрали Audio Track в MPC 3, подтвердите целевой трек на экране вместо назначения пэда.
+
+  - id: looper-save
+    title: Сохраните проект
+    instruction: Удерживайте SHIFT и нажмите BROWSE (SAVE). Сохраните проект на SD-карту или USB-накопитель, чтобы петля и её назначение не потерялись.
+    control: save
+    action: hold
+    duration: 4800

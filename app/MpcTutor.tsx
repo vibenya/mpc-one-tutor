@@ -10,10 +10,14 @@ import {
   useState,
 } from "react";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import acousticLooperSource from "../examples/acoustic-instrument-looper.yaml?raw";
+import lofiLessonSource from "../examples/lofi-hip-hop.yaml?raw";
 
 type Action = "press" | "hold" | "turn" | "tap";
 type ViewMode = "diagram" | "overlay" | "photo";
 type EditorFormat = "yaml" | "json";
+type AppScreen = "library" | "lesson";
+type Difficulty = "Начальный" | "Средний";
 
 type ScreenPoint = {
   x: number;
@@ -39,6 +43,8 @@ type Tutorial = {
   title: string;
   summary: string;
   estimatedMinutes?: number;
+  category?: string;
+  difficulty?: Difficulty;
   steps: TutorialStep[];
 };
 
@@ -165,6 +171,8 @@ const builtInTutorials: Tutorial[] = [
     title: "Экскурсия по панели",
     summary: "Найдите экран, основные режимы, энкодеры и транспорт.",
     estimatedMinutes: 3,
+    category: "Знакомство",
+    difficulty: "Начальный",
     steps: [
       step("tour-screen", "Сенсорный экран", "Большинство параметров MPC открывается здесь.", ["screen"], "tap", { screen: { x: 0.5, y: 0.5, label: "7″ touchscreen" } }),
       step("tour-main", "Главный экран", "Нажмите MAIN — это домашняя точка рабочего процесса.", ["main"]),
@@ -183,6 +191,8 @@ const builtInTutorials: Tutorial[] = [
     title: "Первый ритм",
     summary: "Запишите несколько ударов в уже загруженную drum-программу.",
     estimatedMinutes: 4,
+    category: "Ритм",
+    difficulty: "Начальный",
     steps: [
       step("beat-main", "Вернитесь в Main", "Откройте главный экран проекта.", ["main"]),
       step("beat-record", "Включите запись", "Нажмите REC. Кнопка записи должна загореться.", ["rec"]),
@@ -200,6 +210,8 @@ const builtInTutorials: Tutorial[] = [
     title: "Найти звук",
     summary: "Откройте Browser, выберите файл и вернитесь в Main.",
     estimatedMinutes: 3,
+    category: "Знакомство",
+    difficulty: "Начальный",
     steps: [
       step("browse-open", "Откройте Browser", "Нажмите BROWSE.", ["browse"]),
       step("browse-places", "Выберите источник", "Коснитесь колонки Places слева на экране.", ["screen"], "tap", { screen: { x: 0.14, y: 0.34, label: "Places" } }),
@@ -214,11 +226,94 @@ const builtInTutorials: Tutorial[] = [
     title: "Сочетания с Shift",
     summary: "Освойте подписи в тёмных плашках: Save, Grid, Redo и банки E–H.",
     estimatedMinutes: 3,
+    category: "Знакомство",
+    difficulty: "Начальный",
     steps: [
       step("shift-save", "Сохранить", "Удерживайте SHIFT и нажмите BROWSE — это команда SAVE.", ["shift", "browse"], "hold"),
       step("shift-grid", "Открыть Grid", "Удерживайте SHIFT и нажмите MAIN.", ["shift", "main"], "hold"),
       step("shift-redo", "Повторить отменённое", "Удерживайте SHIFT и нажмите UNDO — это REDO.", ["shift", "undo"], "hold"),
       step("shift-bank-e", "Выбрать Bank E", "Удерживайте SHIFT и нажмите кнопку A/E.", ["shift", "bank-a-e"], "hold"),
+    ],
+  },
+  {
+    schemaVersion: 1,
+    id: "step-sequencer-hats",
+    title: "Хэты в Step Sequencer",
+    summary: "Соберите ровную партию хай-хэта и добавьте живой акцент.",
+    estimatedMinutes: 6,
+    category: "Ритм",
+    difficulty: "Начальный",
+    steps: [
+      step("seq-main", "Откройте проект", "Нажмите MAIN и выберите drum track с загруженным набором.", ["main"]),
+      step("seq-open", "Откройте Step Sequencer", "Нажмите STEP SEQ.", ["step-seq"]),
+      step("seq-pad", "Выберите хай-хэт", "Нажмите пэд с закрытым хай-хэтом. В типовом наборе попробуйте PAD 9.", ["pad-9"], "press", { note: "Если в вашем наборе хай-хэт назначен иначе, используйте соответствующий пэд." }),
+      step("seq-grid", "Выберите сетку", "Нажмите TC и установите на экране 1/16.", ["tc"]),
+      step("seq-notes", "Поставьте шаги", "На экране Step Sequencer включите ноты через один шаг, чтобы получить восьмые.", ["screen"], "tap", { note: "Расположение сетки различается в MPC 2 и MPC 3." }),
+      step("seq-play", "Прослушайте", "Нажмите PLAY START и послушайте рисунок в цикле.", ["play-start"]),
+      step("seq-velocity", "Добавьте динамику", "Выберите каждый второй шаг и немного уменьшите Velocity большим Data Dial.", ["data-dial"], "turn", { direction: "counterclockwise" }),
+      step("seq-stop", "Зафиксируйте результат", "Нажмите STOP, затем сохраните проект сочетанием SHIFT + BROWSE.", ["stop"]),
+      step("seq-save", "Сохраните", "Удерживайте SHIFT и нажмите BROWSE.", ["shift", "browse"], "hold"),
+    ],
+  },
+  {
+    schemaVersion: 1,
+    id: "sixteen-levels-dynamics",
+    title: "16 Levels: динамика",
+    summary: "Разложите один звук по уровням громкости и сыграйте естественную партию.",
+    estimatedMinutes: 5,
+    category: "Исполнение",
+    difficulty: "Начальный",
+    steps: [
+      step("levels-main", "Откройте Main", "Нажмите MAIN и выберите drum track.", ["main"]),
+      step("levels-source", "Выберите звук", "Нажмите пэд нужного звука — например PAD 1 с бочкой.", ["pad-1"]),
+      step("levels-open", "Включите 16 Levels", "Нажмите 16 LEVELS.", ["16-levels"]),
+      step("levels-mode", "Выберите Velocity", "На экране выберите тип Velocity и подтвердите исходный пэд.", ["screen"], "tap", { note: "Названия и расположение параметров могут отличаться между MPC 2 и MPC 3." }),
+      step("levels-soft", "Тихий удар", "Нажмите PAD 1: нижние пэды дают более тихие уровни.", ["pad-1"]),
+      step("levels-mid", "Средний удар", "Нажмите PAD 8 и сравните громкость.", ["pad-8"]),
+      step("levels-loud", "Сильный удар", "Нажмите PAD 16 — это верхняя часть диапазона.", ["pad-16"]),
+      step("levels-record", "Запишите динамику", "Нажмите OVER DUB, затем PLAY START и сыграйте партию разными пэдами.", ["over-dub", "play-start"], "press"),
+      step("levels-stop", "Остановите", "Нажмите STOP.", ["stop"]),
+    ],
+  },
+  {
+    schemaVersion: 1,
+    id: "sample-chop-basics",
+    title: "Нарезать сэмпл",
+    summary: "Загрузите фрагмент, сделайте chops и превратите их в новую программу.",
+    estimatedMinutes: 8,
+    category: "Сэмплинг",
+    difficulty: "Средний",
+    steps: [
+      step("chop-browse", "Найдите сэмпл", "Нажмите BROWSE и выберите короткий аудиофайл, на который у вас есть права.", ["browse"]),
+      step("chop-load", "Загрузите", "На экране нажмите Load, чтобы добавить файл в Sample Pool.", ["screen"], "tap", { note: "Положение Load зависит от версии MPC." }),
+      step("chop-edit", "Откройте редактор", "Нажмите SAMPLE EDIT и выберите загруженный файл.", ["sample-edit"]),
+      step("chop-mode", "Перейдите в Chop", "На экране выберите режим Chop и метод Threshold.", ["screen"], "tap"),
+      step("chop-threshold", "Найдите атаки", "Поверните Data Dial, пока маркеры не попадут на заметные атаки.", ["data-dial"], "turn", { direction: "clockwise" }),
+      step("chop-audition", "Проверьте slices", "Прослушайте первые четыре фрагмента на PAD 1–4.", ["pad-1", "pad-2", "pad-3", "pad-4"]),
+      step("chop-convert", "Откройте Convert", "Удерживайте SHIFT и выберите Convert на экране.", ["shift", "screen"], "hold", { note: "Экранная команда может находиться в другом месте в MPC 3." }),
+      step("chop-program", "Создайте программу", "Выберите New Drum Program Using Slices и подтвердите Do It.", ["screen"], "tap"),
+      step("chop-main", "Сыграйте нарезку", "Нажмите MAIN, выберите созданный трек и сыграйте PAD 1–4 в новом порядке.", ["main"]),
+      step("chop-save", "Сохраните проект", "Удерживайте SHIFT и нажмите BROWSE, чтобы сохранить проект вместе с сэмплами.", ["shift", "browse"], "hold"),
+    ],
+  },
+  {
+    schemaVersion: 1,
+    id: "mute-performance",
+    title: "Живой аранжмент через Mute",
+    summary: "Соберите вступление и дроп, включая дорожки прямо во время воспроизведения.",
+    estimatedMinutes: 6,
+    category: "Исполнение",
+    difficulty: "Средний",
+    steps: [
+      step("mute-main", "Подготовьте секвенцию", "Нажмите MAIN и выберите секвенцию, где есть хотя бы два заполненных трека.", ["main"]),
+      step("mute-open", "Откройте Track Mute", "Нажмите TRACK MUTE.", ["track-mute"]),
+      step("mute-start", "Запустите с начала", "Нажмите PLAY START.", ["play-start"]),
+      step("mute-drums", "Уберите один трек", "Нажмите пэд трека, который хотите приглушить. Начните с PAD 1.", ["pad-1"], "press", { note: "Соответствие пэдов трекам показано на экране Track Mute." }),
+      step("mute-second", "Оставьте пространство", "Нажмите PAD 2, чтобы убрать ещё один трек и получить вступление.", ["pad-2"]),
+      step("mute-drop", "Верните ритм", "На границе такта снова нажмите PAD 1.", ["pad-1"]),
+      step("mute-full", "Соберите дроп", "Верните второй трек кнопкой PAD 2.", ["pad-2"]),
+      step("mute-stop", "Остановите выступление", "Нажмите STOP.", ["stop"]),
+      step("mute-save", "Сохраните", "Удерживайте SHIFT и нажмите BROWSE.", ["shift", "browse"], "hold", { note: "Чтобы записывать изменения mute как события, настройте запись Track Mute в соответствии с вашей версией MPC." }),
     ],
   },
 ];
@@ -353,6 +448,28 @@ function normalizeTutorial(value: unknown): Tutorial {
   };
 }
 
+const importedTutorials: Tutorial[] = [
+  {
+    ...normalizeTutorial(parseYaml(lofiLessonSource)),
+    title: "Lo-fi hip-hop",
+    summary: "Медленный грув, chops, бас, фильтр и пыльная текстура — от пустого проекта.",
+    estimatedMinutes: 25,
+    category: "Жанр",
+    difficulty: "Средний",
+  },
+  {
+    ...normalizeTutorial(parseYaml(acousticLooperSource)),
+    title: "Акустический Looper",
+    summary: "Безопасно подключите инструмент, запишите петлю, overdub и перенесите результат на пэд.",
+    estimatedMinutes: 12,
+    category: "Запись",
+    difficulty: "Средний",
+  },
+];
+
+const tutorialCatalog = [...builtInTutorials, ...importedTutorials];
+const lessonCategories = ["Все", ...new Set(tutorialCatalog.map((tutorial) => tutorial.category ?? "Другое"))];
+
 function parseTutorial(source: string, format: EditorFormat): Tutorial {
   const parsed = format === "json" ? JSON.parse(source) : parseYaml(source);
   return normalizeTutorial(parsed);
@@ -393,7 +510,9 @@ declare global {
 }
 
 export function MpcTutor() {
-  const [tutorial, setTutorial] = useState<Tutorial>(builtInTutorials[0]);
+  const [appScreen, setAppScreen] = useState<AppScreen>("library");
+  const [tutorial, setTutorial] = useState<Tutorial>(tutorialCatalog[0]);
+  const [category, setCategory] = useState("Все");
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>("diagram");
@@ -409,6 +528,10 @@ export function MpcTutor() {
   const currentStep = tutorial.steps[stepIndex];
   const activeControls = useMemo(() => new Set(currentStep.controls), [currentStep.controls]);
   const progress = ((stepIndex + 1) / tutorial.steps.length) * 100;
+  const visibleTutorials = useMemo(
+    () => category === "Все" ? tutorialCatalog : tutorialCatalog.filter((item) => item.category === category),
+    [category],
+  );
 
   const flashToast = useCallback((message: string) => {
     setToast(message);
@@ -438,6 +561,7 @@ export function MpcTutor() {
     setStepIndex(0);
     setPressedTargets([]);
     setIsPlaying(false);
+    setAppScreen("lesson");
     return normalized;
   }, []);
 
@@ -489,6 +613,7 @@ export function MpcTutor() {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.matches("textarea, input, select")) return;
+      if (appScreen !== "lesson") return;
       if (event.key === "ArrowRight") next();
       if (event.key === "ArrowLeft") previous();
       if (event.key === " ") {
@@ -498,13 +623,20 @@ export function MpcTutor() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [next, previous]);
+  }, [appScreen, next, previous]);
 
   const choosePreset = (preset: Tutorial) => {
     setTutorial(preset);
     setStepIndex(0);
     setPressedTargets([]);
     setIsPlaying(false);
+    setAppScreen("lesson");
+  };
+
+  const showLibrary = () => {
+    setIsPlaying(false);
+    setPressedTargets([]);
+    setAppScreen("library");
   };
 
   const handleControlPress = (controlId: string) => {
@@ -566,27 +698,73 @@ export function MpcTutor() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="MPC One Tutor — наверх">
+        <div className="app-nav-start">
+          {appScreen === "lesson" && (
+            <button className="back-button" type="button" onClick={showLibrary} aria-label="Все уроки">
+              <span aria-hidden="true">←</span> Все уроки
+            </button>
+          )}
+          <a className="brand" href="#" onClick={(event) => { event.preventDefault(); showLibrary(); }} aria-label="MPC One Tutor">
           <span className="brand-mark" aria-hidden="true">M</span>
-          <span>
             <strong>MPC One Tutor</strong>
-            <small>Интерактивная шпаргалка</small>
-          </span>
-        </a>
+          </a>
+        </div>
         <div className="top-actions">
-          <button className="ghost-button" type="button" onClick={copyAgentPrompt}>Промпт агенту</button>
           <button className="primary-button compact" type="button" onClick={openEditorForCurrent}>JSON / YAML</button>
         </div>
       </header>
 
-      <section className="hero" id="top">
-        <div>
-          <p className="eyebrow">AKAI MPC ONE+ • CONTROL MAP v1</p>
-          <h1>Смотрите на кнопку.<br />Повторяйте на MPC.</h1>
-        </div>
-        <p className="hero-copy">Выберите урок или вставьте шаги от ИИ‑агента. Точная зона на панели загорится — на телефоне и на большом экране.</p>
-      </section>
+      {appScreen === "library" ? (
+        <section className="lesson-library" data-testid="lesson-library" aria-labelledby="library-title">
+          <div className="library-heading">
+            <div>
+              <p className="kicker">{tutorialCatalog.length} уроков</p>
+              <h1 id="library-title">Выберите урок</h1>
+            </div>
+            <p>Продолжайте с основ или выберите конкретный приём.</p>
+          </div>
 
+          <div className="category-tabs" aria-label="Категории уроков">
+            {lessonCategories.map((item) => (
+              <button
+                className={category === item ? "selected" : ""}
+                key={item}
+                type="button"
+                onClick={() => setCategory(item)}
+                aria-pressed={category === item}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+
+          <div className="lesson-grid">
+            {visibleTutorials.map((preset, index) => (
+              <button
+                className="lesson-card"
+                data-testid={`lesson-card-${preset.id}`}
+                key={preset.id}
+                type="button"
+                onClick={() => choosePreset(preset)}
+                aria-label={preset.title}
+              >
+                <span className="lesson-card-topline">
+                  <span>{preset.category}</span>
+                  <span>{String(index + 1).padStart(2, "0")}</span>
+                </span>
+                <strong>{preset.title}</strong>
+                <span className="lesson-summary">{preset.summary}</span>
+                <span className="lesson-meta">
+                  <span>{preset.difficulty ?? "Начальный"}</span>
+                  <span>{preset.estimatedMinutes ?? 5} мин</span>
+                  <span>{preset.steps.length} шагов</span>
+                </span>
+                <span className="lesson-open" aria-hidden="true">Начать <b>→</b></span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : (
       <div className="workspace">
         <section className="stage-column" aria-label="Интерактивная панель MPC One+">
           <div className="stage-toolbar">
@@ -683,9 +861,6 @@ export function MpcTutor() {
             </div>
           </div>
 
-          <p className="alignment-note">
-            <span aria-hidden="true" /> Режим «Наложение» совмещает интерактивные зоны с выправленной фотографией вашего устройства.
-          </p>
         </section>
 
         <aside className="lesson-panel" aria-label="Текущий урок">
@@ -721,48 +896,9 @@ export function MpcTutor() {
           </div>
           <button className="done-button" type="button" onClick={next} disabled={stepIndex === tutorial.steps.length - 1}>Готово, следующий шаг</button>
           <p className="shortcut-hint">← → шаги · пробел — автопоказ</p>
-
-          <div className="preset-section">
-            <div className="section-title">
-              <p className="kicker">Быстрый старт</p>
-              <span>{builtInTutorials.length} урока</span>
-            </div>
-            <div className="preset-list">
-              {builtInTutorials.map((preset, index) => (
-                <button
-                  className={tutorial.id === preset.id ? "active" : ""}
-                  key={preset.id}
-                  type="button"
-                  onClick={() => choosePreset(preset)}
-                >
-                  <span className="preset-number">0{index + 1}</span>
-                  <span><strong>{preset.title}</strong><small>{preset.summary}</small></span>
-                  <span className="preset-arrow" aria-hidden="true">↗</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </aside>
       </div>
-
-      <section className="agent-strip">
-        <div>
-          <p className="eyebrow">ПРОСТОЙ ИНТЕРФЕЙС ДЛЯ АГЕНТА</p>
-          <h2>Один YAML — и панель знает, что подсветить.</h2>
-        </div>
-        <div className="mini-code" aria-label="Пример YAML">
-          <span>steps:</span>
-          <span>  - control: save</span>
-          <span>    action: hold</span>
-          <span>    duration: 3000</span>
-        </div>
-        <button className="light-button" type="button" onClick={openEditorForCurrent}>Открыть редактор</button>
-      </section>
-
-      <footer>
-        <span>MPC One Tutor · Open source / MIT</span>
-        <span>Фото и разметка: MPC One+ пользователя</span>
-      </footer>
+      )}
 
       {editorOpen && (
         <div className="editor-backdrop" role="presentation" onMouseDown={() => setEditorOpen(false)}>
