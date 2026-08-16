@@ -1,6 +1,6 @@
 # MPC One Tutor
 
-![MPC One Tutor](public/og.png)
+![Библиотека уроков MPC One Tutor](docs/screenshots/library.png)
 
 Интерактивная карта Akai MPC One+ для обучения рядом с реальным устройством. Tutor подсвечивает нужные физические кнопки, пэды, энкодеры и точки на сенсорном экране. Последовательность можно задать простым JSON или YAML — вручную, из другого приложения или ИИ‑агентом.
 
@@ -11,9 +11,11 @@
 - 16 пэдов, все аппаратные кнопки, Q‑Link, Data Dial и экран как отдельные программные ручки;
 - подсветка одиночных действий и сочетаний, направления вращения и точки касания экрана;
 - ручной переход по шагам и автопоказ с индивидуальной длительностью шага;
-- четыре встроенных урока;
+- отдельный экран выбора с категориями, сложностью, длительностью и прогрессом урока;
+- десять встроенных уроков: от знакомства с панелью до lo-fi hip-hop и записи акустического инструмента через Looper;
 - адаптивная раскладка, масштабирование и панорамирование на телефоне;
 - импорт JSON/YAML, URL-параметр, `postMessage` и JavaScript API;
+- встроенный LIVE-тренер: голосовой разговор через WebRTC и realtime-подсветка кнопок;
 - русскоязычный интерфейс и доступное управление с клавиатуры.
 
 ## Запуск
@@ -26,6 +28,14 @@ npm run dev
 ```
 
 Откройте `http://localhost:3000`.
+
+Чтобы включить голосовой LIVE-режим, создайте `.env.local`:
+
+```bash
+OPENAI_API_KEY=ваш_серверный_ключ
+```
+
+Ключ используется только серверным маршрутом для выпуска короткоживущего client secret и никогда не отправляется в JavaScript приложения. Браузер затем устанавливает прямое WebRTC-соединение с OpenAI Realtime API. В production добавьте `OPENAI_API_KEY` в защищённые переменные окружения хостинга.
 
 Проверка production-сборки:
 
@@ -70,7 +80,7 @@ steps:
     label: Load
 ```
 
-Полный пример: [`examples/first-beat.yaml`](examples/first-beat.yaml).
+Готовые сценарии: [`first-beat.yaml`](examples/first-beat.yaml), [`lofi-hip-hop.yaml`](examples/lofi-hip-hop.yaml) и [`acoustic-instrument-looper.yaml`](examples/acoustic-instrument-looper.yaml).
 
 ## Control ID
 
@@ -108,6 +118,13 @@ window.MPCTutor.pause();
 window.MPCTutor.next();
 window.MPCTutor.previous();
 window.MPCTutor.controls();
+window.MPCTutor.openLive();
+window.MPCTutor.liveCue({
+  title: "Откройте Looper",
+  instruction: "Удерживайте SHIFT и нажмите SAMPLER.",
+  controls: ["looper"],
+  action: "hold"
+});
 ```
 
 Можно отправить сценарий из iframe или browser automation:
@@ -121,7 +138,15 @@ window.postMessage({
 
 Или передать URL-encoded JSON в `?sequence=...`.
 
-В самом приложении кнопка «Промпт агенту» копирует компактную спецификацию формата и всех ручек.
+В редакторе JSON/YAML кнопка «Скопировать промпт агенту» копирует компактную спецификацию формата и всех ручек.
+
+## LIVE-протокол
+
+LIVE-тренер использует `gpt-realtime-2.1` с голосом `marin`. Модель получает единственный UI-инструмент `show_controls`: перед голосовой инструкцией она обязана передать название шага, текст действия и один или несколько Control ID. Приложение валидирует их, раскрывает псевдонимы вроде `looper` или `save`, подсвечивает физические элементы и возвращает модели подтверждение показа.
+
+Реализация следует официальным руководствам OpenAI: [Realtime API with WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc) и [Realtime API with tools](https://developers.openai.com/api/docs/guides/realtime-mcp).
+
+![LIVE-тренер с подсветкой Looper](docs/screenshots/live.png)
 
 ## Проверка геометрии
 
@@ -129,7 +154,7 @@ window.postMessage({
 
 ![Контрольное наложение разметки на фотографию](docs/screenshots/alignment-overlay.png)
 
-Мобильный контрольный рендер: [`docs/screenshots/mobile.png`](docs/screenshots/mobile.png).
+Мобильные контрольные рендеры: [библиотека уроков](docs/screenshots/mobile-library.png), [LIVE-тренер](docs/screenshots/mobile-live.png) и [режим прохождения](docs/screenshots/mobile.png).
 
 Аппаратная раскладка дополнительно проверена по официальному руководству Akai MPC. Координаты точек на сенсорном экране являются учебными: экранный интерфейс может отличаться между MPC 2 и MPC 3.
 

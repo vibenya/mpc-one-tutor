@@ -1,0 +1,189 @@
+schemaVersion: 1
+id: lofi-hip-hop
+title: Lo-fi hip-hop бит с нуля
+summary: Соберите медленный грув, нарежьте сэмпл, добавьте бас, фильтр и пыльную текстуру.
+estimatedMinutes: 25
+steps:
+  - id: lofi-new-project
+    title: Начните с чистого проекта
+    instruction: Нажмите MENU и на экране создайте пустой проект. Название пункта отличается в MPC 2 и MPC 3.
+    controls: [menu, screen]
+    action: tap
+    duration: 3600
+    note: "Экран подсвечен целиком: расположение команды зависит от версии MPC."
+
+  - id: lofi-tempo-field
+    title: Выберите темп
+    instruction: Вернитесь в MAIN и коснитесь поля BPM на экране.
+    controls: [main, screen]
+    action: tap
+    duration: 3000
+    note: Ищите значение темпа в верхней области Main; точное место различается в MPC 2 и MPC 3.
+
+  - id: lofi-tempo-value
+    title: Замедлите грув
+    instruction: Поверните Data Dial и установите 72–82 BPM. Для старта удобно 76 BPM.
+    control: data-dial
+    action: turn
+    direction: counterclockwise
+    duration: 3200
+
+  - id: lofi-browse-drums
+    title: Найдите сухой drum kit
+    instruction: Нажмите BROWSE и выберите набор с коротким kick, мягким snare и закрытым hi-hat.
+    control: browse
+    action: press
+    duration: 3400
+
+  - id: lofi-load-drums
+    title: Загрузите набор
+    instruction: На экране выберите kit или drum program и нажмите Load. Положение кнопки зависит от версии MPC.
+    control: screen
+    action: tap
+    duration: 4200
+    note: Назначения звуков на пэдах у разных наборов отличаются; сначала прослушайте их.
+
+  - id: lofi-main-drums
+    title: Вернитесь к секвенции
+    instruction: Нажмите MAIN и убедитесь, что выбран загруженный drum track.
+    control: main
+    action: press
+    duration: 2800
+
+  - id: lofi-time-correct
+    title: Откройте Timing Correct
+    instruction: Нажмите TC, чтобы настроить сетку и swing перед записью.
+    control: tc
+    action: press
+    duration: 2800
+
+  - id: lofi-swing
+    title: Добавьте качание
+    instruction: На экране выберите 1/16 и Swing около 55–58%. Не квантуйте слишком жёстко.
+    control: screen
+    action: tap
+    duration: 4200
+    note: Это приблизительная настройка; названия и расположение параметров различаются в MPC 2 и MPC 3.
+
+  - id: lofi-record-drums
+    title: Запишите kick и snare
+    instruction: "Нажмите REC, затем PLAY START. Сыграйте kick на PAD 1 и snare на PAD 5: бочка на 1 и 3, рабочий на 2 и 4."
+    controls: [rec, play-start, pad-1, pad-5]
+    action: press
+    duration: 6500
+    note: Если ваш набор использует другие пэды, замените их на найденные kick и snare.
+
+  - id: lofi-record-hats
+    title: Запишите hi-hat
+    instruction: Удерживайте NOTE REPEAT и играйте закрытый hi-hat на PAD 9 восьмыми или шестнадцатыми.
+    controls: [note-repeat, pad-9]
+    action: hold
+    duration: 5200
+    note: Если hi-hat находится на другом пэде, используйте его вместо PAD 9.
+
+  - id: lofi-stop-drums
+    title: Остановитесь и послушайте
+    instruction: Нажмите STOP. Если грув слишком ровный, отмените последний дубль и переиграйте чуть свободнее.
+    control: stop
+    action: press
+    duration: 3200
+
+  - id: lofi-browse-sample
+    title: Найдите музыкальный сэмпл
+    instruction: Нажмите BROWSE и выберите короткий аккордовый, джазовый или собственный записанный фрагмент.
+    control: browse
+    action: press
+    duration: 3800
+    note: Используйте материал, на который у вас есть права.
+
+  - id: lofi-load-sample
+    title: Загрузите сэмпл
+    instruction: На экране выберите файл и нажмите Load, чтобы добавить его в Sample Pool проекта.
+    control: screen
+    action: tap
+    duration: 4200
+    note: Экран подсвечен целиком, поскольку Browser в MPC 2 и MPC 3 устроен по-разному.
+
+  - id: lofi-sample-edit
+    title: Откройте Sample Edit
+    instruction: Нажмите SAMPLE EDIT и выберите загруженный сэмпл, если он не выбран автоматически.
+    control: sample-edit
+    action: press
+    duration: 3400
+
+  - id: lofi-chop-mode
+    title: Сделайте черновые chops
+    instruction: На экране переключите Trim в Chop, выберите Threshold и выделите 4–8 музыкальных фрагментов.
+    control: screen
+    action: tap
+    duration: 5200
+    note: В MPC 3 названия или положение вкладок могут отличаться; ищите режим Chop и способ Threshold.
+
+  - id: lofi-chop-threshold
+    title: Настройте чувствительность
+    instruction: Выберите параметр Threshold на экране и вращайте Data Dial, пока границы не попадут на заметные атаки.
+    control: data-dial
+    action: turn
+    direction: clockwise
+    duration: 4500
+
+  - id: lofi-convert
+    title: Откройте Convert
+    instruction: Удерживайте SHIFT и коснитесь Convert внизу экрана.
+    controls: [shift, screen]
+    action: hold
+    duration: 3800
+    note: Экранная кнопка подсвечена приблизительно всей областью; её место зависит от версии MPC.
+
+  - id: lofi-new-slice-track
+    title: Создайте трек из slices
+    instruction: На экране выберите New Drum Track Using Slices и подтвердите кнопкой Do It.
+    control: screen
+    action: tap
+    duration: 4600
+    note: В разных версиях формулировка может немного отличаться.
+
+  - id: lofi-main-chops
+    title: Откройте новый трек
+    instruction: Нажмите MAIN и выберите созданный drum track со слайсами.
+    control: main
+    action: press
+    duration: 3200
+
+  - id: lofi-record-chops
+    title: Переиграйте сэмпл
+    instruction: Нажмите OVER DUB, затем PLAY START и сыграйте новый рисунок слайсами на PAD 1–4.
+    controls: [over-dub, play-start, pad-1, pad-2, pad-3, pad-4]
+    action: press
+    duration: 7000
+
+  - id: lofi-create-bass
+    title: Добавьте бас или мелодию
+    instruction: В MAIN создайте Instrument, Plugin или Keygroup track и на экране выберите мягкий bass, keys или похожий тембр.
+    controls: [main, screen]
+    action: tap
+    duration: 5200
+    note: Типы треков и меню их создания отличаются в MPC 2 и MPC 3.
+
+  - id: lofi-record-bass
+    title: Запишите простую партию
+    instruction: Включите NOTES, нажмите OVER DUB и PLAY START, затем сыграйте редкие ноты на PAD 1, 3 и 5.
+    controls: [notes, over-dub, play-start, pad-1, pad-3, pad-5]
+    action: press
+    duration: 7000
+    note: Начните с корневой ноты и оставляйте паузы между фразами.
+
+  - id: lofi-filter-texture
+    title: Приглушите и состарьте звук
+    instruction: Нажмите PROGRAM EDIT. На экране выберите low-pass filter, немного опустите cutoff и при желании добавьте доступный tape, vinyl или bit-crush эффект.
+    controls: [program-edit, screen]
+    action: tap
+    duration: 6000
+    note: Названия эффектов зависят от установленных пакетов; не перегружайте мастер шумом.
+
+  - id: lofi-save
+    title: Сохраните проект
+    instruction: Удерживайте SHIFT и нажмите BROWSE. Сохраните весь Project, чтобы chops и сэмплы остались вместе с битом.
+    control: save
+    action: hold
+    duration: 4800
