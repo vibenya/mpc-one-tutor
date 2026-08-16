@@ -15,6 +15,7 @@
 - десять встроенных уроков: от знакомства с панелью до lo-fi hip-hop и записи акустического инструмента через Looper;
 - адаптивная раскладка, масштабирование и панорамирование на телефоне;
 - импорт JSON/YAML, URL-параметр, `postMessage` и JavaScript API;
+- встроенный LIVE-тренер: голосовой разговор через WebRTC и realtime-подсветка кнопок;
 - русскоязычный интерфейс и доступное управление с клавиатуры.
 
 ## Запуск
@@ -27,6 +28,14 @@ npm run dev
 ```
 
 Откройте `http://localhost:3000`.
+
+Чтобы включить голосовой LIVE-режим, создайте `.env.local`:
+
+```bash
+OPENAI_API_KEY=ваш_серверный_ключ
+```
+
+Ключ используется только серверным маршрутом для выпуска короткоживущего client secret и никогда не отправляется в JavaScript приложения. Браузер затем устанавливает прямое WebRTC-соединение с OpenAI Realtime API. В production добавьте `OPENAI_API_KEY` в защищённые переменные окружения хостинга.
 
 Проверка production-сборки:
 
@@ -109,6 +118,13 @@ window.MPCTutor.pause();
 window.MPCTutor.next();
 window.MPCTutor.previous();
 window.MPCTutor.controls();
+window.MPCTutor.openLive();
+window.MPCTutor.liveCue({
+  title: "Откройте Looper",
+  instruction: "Удерживайте SHIFT и нажмите SAMPLER.",
+  controls: ["looper"],
+  action: "hold"
+});
 ```
 
 Можно отправить сценарий из iframe или browser automation:
@@ -124,13 +140,21 @@ window.postMessage({
 
 В редакторе JSON/YAML кнопка «Скопировать промпт агенту» копирует компактную спецификацию формата и всех ручек.
 
+## LIVE-протокол
+
+LIVE-тренер использует `gpt-realtime-2.1` с голосом `marin`. Модель получает единственный UI-инструмент `show_controls`: перед голосовой инструкцией она обязана передать название шага, текст действия и один или несколько Control ID. Приложение валидирует их, раскрывает псевдонимы вроде `looper` или `save`, подсвечивает физические элементы и возвращает модели подтверждение показа.
+
+Реализация следует официальным руководствам OpenAI: [Realtime API with WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc) и [Realtime API with tools](https://developers.openai.com/api/docs/guides/realtime-mcp).
+
+![LIVE-тренер с подсветкой Looper](docs/screenshots/live.png)
+
 ## Проверка геометрии
 
 Исходная пользовательская фотография была перспективно выправлена до квадратной поверхности устройства. Все интерактивные зоны размечены в процентах от этой поверхности. В режиме «Наложение» фотография видна с 54% прозрачности под интерактивной схемой — это позволяет визуально проверять совпадение каждой кнопки, пэда и энкодера.
 
 ![Контрольное наложение разметки на фотографию](docs/screenshots/alignment-overlay.png)
 
-Мобильные контрольные рендеры: [библиотека уроков](docs/screenshots/mobile-library.png) и [режим прохождения](docs/screenshots/mobile.png).
+Мобильные контрольные рендеры: [библиотека уроков](docs/screenshots/mobile-library.png), [LIVE-тренер](docs/screenshots/mobile-live.png) и [режим прохождения](docs/screenshots/mobile.png).
 
 Аппаратная раскладка дополнительно проверена по официальному руководству Akai MPC. Координаты точек на сенсорном экране являются учебными: экранный интерфейс может отличаться между MPC 2 и MPC 3.
 

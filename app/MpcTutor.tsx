@@ -12,12 +12,14 @@ import {
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import acousticLooperSource from "../examples/acoustic-instrument-looper.yaml?raw";
 import lofiLessonSource from "../examples/lofi-hip-hop.yaml?raw";
+import { normalizeLiveCue, readLiveToolCall } from "../lib/liveProtocol.mjs";
 
 type Action = "press" | "hold" | "turn" | "tap";
 type ViewMode = "diagram" | "overlay" | "photo";
 type EditorFormat = "yaml" | "json";
-type AppScreen = "library" | "lesson";
+type AppScreen = "library" | "lesson" | "live";
 type Difficulty = "Начальный" | "Средний";
+type LiveStatus = "idle" | "connecting" | "listening" | "speaking" | "error";
 
 type ScreenPoint = {
   x: number;
@@ -46,6 +48,11 @@ type Tutorial = {
   category?: string;
   difficulty?: Difficulty;
   steps: TutorialStep[];
+};
+
+type RealtimeToolResult = {
+  callId: string;
+  cue: TutorialStep;
 };
 
 type ControlShape = "screen" | "pad" | "key" | "wide-key" | "knob" | "dial";
@@ -376,6 +383,23 @@ const agentPrompt = `Создай tutorial для MPC One Tutor в YAML.
 Псевдонимы автоматически раскрывают сочетания: save, grid, redo, delete, notes, latch, pad-mix, pad-mute, prefs, global, automation, looper, q-link-edit, midi-control, half-level, bank-e..h.
 Верни только YAML без markdown-ограждения.`;
 
+const defaultLiveStep: TutorialStep = {
+  id: "live-ready",
+  title: "Что хотите сделать?",
+  instruction: "Начните разговор и назовите задачу. Тренер будет давать по одному действию и подсвечивать нужные элементы.",
+  controls: [],
+  action: "press",
+  duration: 0,
+};
+
+const liveStatusCopy: Record<LiveStatus, { label: string; hint: string }> = {
+  idle: { label: "Не подключён", hint: "Микрофон включится только после вашего нажатия." },
+  connecting: { label: "Подключаюсь", hint: "Запрашиваю микрофон и защищённую LIVE-сессию." },
+  listening: { label: "Слушаю", hint: "Скажите, что хотите сделать, или ответьте «готово»." },
+  speaking: { label: "Отвечаю", hint: "Следующее действие появится на панели одновременно с голосом." },
+  error: { label: "Не удалось подключиться", hint: "Проверьте настройку LIVE и попробуйте снова." },
+};
+
 function expandControl(value: string): string[] {
   const normalized = value.trim().toLowerCase().replaceAll("_", "-").replace(/^pad(\d+)$/, "pad-$1");
   return aliases[normalized] ?? [normalized];
@@ -504,6 +528,8 @@ declare global {
       play: () => void;
       pause: () => void;
       controls: () => string[];
+      liveCue: (cue: unknown) => TutorialStep;
+      openLive: () => void;
       version: string;
     };
   }
@@ -523,10 +549,20 @@ export function MpcTutor() {
   const [toast, setToast] = useState("");
   const [pressedTargets, setPressedTargets] = useState<string[]>([]);
   const [fitMode, setFitMode] = useState<"fit" | "large">("fit");
+  const [liveCue, setLiveCue] = useState<TutorialStep | null>(null);
+  const [liveStatus, setLiveStatus] = useState<LiveStatus>("idle");
+  const [liveError, setLiveError] = useState("");
+  const [liveTranscript, setLiveTranscript] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const livePeer = useRef<RTCPeerConnection | null>(null);
+  const liveChannel = useRef<RTCDataChannel | null>(null);
+  const liveStream = useRef<MediaStream | null>(null);
+  const liveAudio = useRef<HTMLAudioElement | null>(null);
+  const liveAbort = useRef<AbortController | null>(null);
 
   const currentStep = tutorial.steps[stepIndex];
-  const activeControls = useMemo(() => new Set(currentStep.controls), [currentStep.controls]);
+  const displayStep = appScreen === "live" ? liveCue ?? defaultLiveStep : currentStep;
+  const activeControls = useMemo(() => new Set(displayStep.controls), [displayStep.controls]);
   const progress = ((stepIndex + 1) / tutorial.steps.length) * 100;
   const visibleTutorials = useMemo(
     () => category === "Все" ? tutorialCatalog : tutorialCatalog.filter((item) => item.category === category),
@@ -538,6 +574,155 @@ export function MpcTutor() {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 2200);
   }, []);
+
+  const showLiveCue = useCallback((value: unknown) => {
+    const normalized = normalizeLiveCue(value) as TutorialStep;
+    setLiveCue(normalized);
+    setPressedTargets([]);
+    setAppScreen("live");
+    return normalized;
+  }, []);
+
+  const releaseLiveResources = useCallback(() => {
+    liveAbort.current?.abort();
+    liveAbort.current = null;
+    liveChannel.current?.close();
+    liveChannel.current = null;
+    livePeer.current?.close();
+    livePeer.current = null;
+    liveStream.current?.getTracks().forEach((track) => track.stop());
+    liveStream.current = null;
+    if (liveAudio.current) {
+      liveAudio.current.pause();
+      liveAudio.current.srcObject = null;
+    }
+    liveAudio.current = null;
+  }, []);
+
+  const stopLive = useCallback(() => {
+    releaseLiveResources();
+    setLiveStatus("idle");
+    setLiveError("");
+    setLiveTranscript("");
+  }, [releaseLiveResources]);
+
+  const sendLiveEvent = useCallback((event: Record<string, unknown>) => {
+    if (liveChannel.current?.readyState === "open") {
+      liveChannel.current.send(JSON.stringify(event));
+    }
+  }, []);
+
+  const handleRealtimeEvent = useCallback((event: Record<string, unknown>) => {
+    if (event.type === "input_audio_buffer.speech_started") setLiveStatus("listening");
+    if (event.type === "response.created" || event.type === "output_audio_buffer.started" || event.type === "response.output_audio.delta") {
+      setLiveStatus("speaking");
+    }
+    if (event.type === "output_audio_buffer.stopped" || event.type === "response.output_audio.done" || event.type === "response.done") {
+      setLiveStatus("listening");
+    }
+    if (event.type === "response.output_audio_transcript.delta" && typeof event.delta === "string") {
+      setLiveTranscript((value) => `${value}${event.delta}`.slice(-420));
+    }
+    if (event.type === "response.created") setLiveTranscript("");
+    if (event.type === "error") {
+      setLiveError("Realtime-сессия сообщила об ошибке. Попробуйте переподключиться.");
+      setLiveStatus("error");
+    }
+
+    const result = readLiveToolCall(event) as RealtimeToolResult | null;
+    if (!result) return;
+    showLiveCue(result.cue);
+    sendLiveEvent({
+      type: "conversation.item.create",
+      item: {
+        type: "function_call_output",
+        call_id: result.callId,
+        output: JSON.stringify({ displayed: true, controls: result.cue.controls }),
+      },
+    });
+    sendLiveEvent({ type: "response.create" });
+  }, [sendLiveEvent, showLiveCue]);
+
+  const startLive = useCallback(async () => {
+    releaseLiveResources();
+    setLiveStatus("connecting");
+    setLiveError("");
+    setLiveTranscript("");
+    const abortController = new AbortController();
+    liveAbort.current = abortController;
+
+    try {
+      const secretResponse = await fetch("/api/realtime/session", {
+        method: "POST",
+        signal: abortController.signal,
+      });
+      const secret = await secretResponse.json() as { value?: string; error?: string };
+      if (!secretResponse.ok || !secret.value) {
+        throw new Error(secret.error ?? "Не удалось создать LIVE-сессию.");
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Микрофон доступен только в современном браузере через HTTPS.");
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      if (abortController.signal.aborted) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      liveStream.current = stream;
+
+      const peer = new RTCPeerConnection();
+      livePeer.current = peer;
+      stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+
+      const audio = new Audio();
+      audio.autoplay = true;
+      liveAudio.current = audio;
+      peer.ontrack = (rtcEvent) => {
+        audio.srcObject = rtcEvent.streams[0];
+        void audio.play().catch(() => undefined);
+      };
+      peer.onconnectionstatechange = () => {
+        if (peer.connectionState === "failed" || peer.connectionState === "disconnected") {
+          setLiveStatus("error");
+          setLiveError("Голосовое соединение прервалось. Нажмите «Повторить подключение».");
+        }
+      };
+
+      const channel = peer.createDataChannel("oai-events");
+      liveChannel.current = channel;
+      channel.onopen = () => setLiveStatus("listening");
+      channel.onmessage = (message) => {
+        try {
+          handleRealtimeEvent(JSON.parse(message.data) as Record<string, unknown>);
+        } catch (error) {
+          setLiveError(error instanceof Error ? error.message : "Не удалось обработать подсказку тренера.");
+          setLiveStatus("error");
+        }
+      };
+
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      const answerResponse = await fetch("https://api.openai.com/v1/realtime/calls", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret.value}`,
+          "Content-Type": "application/sdp",
+        },
+        body: offer.sdp,
+        signal: abortController.signal,
+      });
+      if (!answerResponse.ok) throw new Error("OpenAI Realtime не принял WebRTC-соединение.");
+      await peer.setRemoteDescription({ type: "answer", sdp: await answerResponse.text() });
+    } catch (error) {
+      if (abortController.signal.aborted) return;
+      releaseLiveResources();
+      setLiveError(error instanceof Error ? error.message : "Не удалось начать разговор.");
+      setLiveStatus("error");
+    }
+  }, [handleRealtimeEvent, releaseLiveResources]);
 
   const next = useCallback(() => {
     setStepIndex((index) => {
@@ -579,7 +764,13 @@ export function MpcTutor() {
       play: () => setIsPlaying(true),
       pause: () => setIsPlaying(false),
       controls: () => controls.map((control) => control.id),
-      version: "1.0.0",
+      liveCue: showLiveCue,
+      openLive: () => {
+        setIsPlaying(false);
+        setPressedTargets([]);
+        setAppScreen("live");
+      },
+      version: "1.1.0",
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -607,7 +798,9 @@ export function MpcTutor() {
       window.removeEventListener("message", onMessage);
       delete window.MPCTutor;
     };
-  }, [flashToast, loadTutorial, next, previous]);
+  }, [flashToast, loadTutorial, next, previous, showLiveCue]);
+
+  useEffect(() => () => releaseLiveResources(), [releaseLiveResources]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -634,19 +827,33 @@ export function MpcTutor() {
   };
 
   const showLibrary = () => {
+    stopLive();
     setIsPlaying(false);
     setPressedTargets([]);
     setAppScreen("library");
   };
 
+  const openLiveMode = () => {
+    setIsPlaying(false);
+    setPressedTargets([]);
+    setLiveError("");
+    setAppScreen("live");
+  };
+
   const handleControlPress = (controlId: string) => {
     if (!activeControls.has(controlId)) {
-      flashToast(`Сейчас найдите: ${currentStep.controls.map((id) => controlById.get(id)?.label ?? id).join(" + ")}`);
+      if (displayStep.controls.length) {
+        flashToast(`Сейчас найдите: ${displayStep.controls.map((id) => controlById.get(id)?.label ?? id).join(" + ")}`);
+      }
       return;
     }
     const updated = [...new Set([...pressedTargets, controlId])];
     setPressedTargets(updated);
-    if (currentStep.controls.every((id) => updated.includes(id))) {
+    if (displayStep.controls.every((id) => updated.includes(id))) {
+      if (appScreen === "live") {
+        flashToast("Верно — скажите «готово» тренеру");
+        return;
+      }
       flashToast(stepIndex === tutorial.steps.length - 1 ? "Урок пройден" : "Верно — следующий шаг");
       setTimeout(next, 420);
     }
@@ -693,13 +900,13 @@ export function MpcTutor() {
     flashToast("Промпт для агента скопирован");
   };
 
-  const screenPoint = currentStep.screen;
+  const screenPoint = displayStep.screen;
 
   return (
     <main className="app-shell">
       <header className="topbar">
         <div className="app-nav-start">
-          {appScreen === "lesson" && (
+          {appScreen !== "library" && (
             <button className="back-button" type="button" onClick={showLibrary} aria-label="Все уроки">
               <span aria-hidden="true">←</span> Все уроки
             </button>
@@ -710,7 +917,16 @@ export function MpcTutor() {
           </a>
         </div>
         <div className="top-actions">
-          <button className="primary-button compact" type="button" onClick={openEditorForCurrent}>JSON / YAML</button>
+          <button
+            className={`live-button ${appScreen === "live" ? "selected" : ""}`}
+            type="button"
+            onClick={openLiveMode}
+            aria-label="Открыть LIVE-тренера"
+            aria-current={appScreen === "live" ? "page" : undefined}
+          >
+            <span aria-hidden="true" /> LIVE
+          </button>
+          {appScreen !== "live" && <button className="primary-button compact" type="button" onClick={openEditorForCurrent}>JSON / YAML</button>}
         </div>
       </header>
 
@@ -839,8 +1055,8 @@ export function MpcTutor() {
                     )}
                     <span className="control-label">{control.label}</span>
                     {control.secondary && <span className="control-secondary">{control.secondary}</span>}
-                    {isActive && currentStep.action === "turn" && (
-                      <span className={`turn-indicator ${currentStep.direction === "counterclockwise" ? "counter" : ""}`} aria-hidden="true">↻</span>
+                    {isActive && displayStep.action === "turn" && (
+                      <span className={`turn-indicator ${displayStep.direction === "counterclockwise" ? "counter" : ""}`} aria-hidden="true">↻</span>
                     )}
                   </button>
                 );
@@ -863,40 +1079,90 @@ export function MpcTutor() {
 
         </section>
 
-        <aside className="lesson-panel" aria-label="Текущий урок">
-          <div className="lesson-heading">
-            <div>
-              <p className="kicker">Сейчас</p>
-              <h2>{tutorial.title}</h2>
+        {appScreen === "live" ? (
+          <aside className="lesson-panel live-panel" aria-label="LIVE-тренер">
+            <div className="lesson-heading live-heading">
+              <div>
+                <p className="kicker">Realtime voice</p>
+                <h2>Живой тренер</h2>
+              </div>
+              <span className={`live-status-dot status-${liveStatus}`} aria-hidden="true" />
             </div>
-            <span className="step-count">{stepIndex + 1}/{tutorial.steps.length}</span>
-          </div>
-          <div className="progress-track" aria-label={`Прогресс ${Math.round(progress)}%`}><i style={{ width: `${progress}%` }} /></div>
 
-          <article className="instruction-card" key={currentStep.id}>
-            <p className="action-label">{actionLabels[currentStep.action]}</p>
-            <h3>{currentStep.title}</h3>
-            <p>{currentStep.instruction}</p>
-            <div className="target-chips">
-              {currentStep.controls.map((id) => (
-                <button type="button" key={id} onClick={() => handleControlPress(id)}>
-                  <span aria-hidden="true" /> {controlById.get(id)?.label ?? id}
-                </button>
-              ))}
+            <div className={`live-status status-${liveStatus}`} role="status" aria-live="polite">
+              <div className="live-wave" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+              <div>
+                <strong>{liveStatusCopy[liveStatus].label}</strong>
+                <span>{liveStatusCopy[liveStatus].hint}</span>
+              </div>
             </div>
-            {currentStep.note && <p className="step-note">{currentStep.note}</p>}
-          </article>
 
-          <div className="player-controls">
-            <button type="button" onClick={previous} disabled={stepIndex === 0} aria-label="Предыдущий шаг">←</button>
-            <button className="play-toggle" type="button" onClick={() => setIsPlaying((value) => !value)} aria-label={isPlaying ? "Пауза" : "Автопоказ"}>
-              {isPlaying ? "Пауза" : "Авто"}
-            </button>
-            <button type="button" onClick={next} disabled={stepIndex === tutorial.steps.length - 1} aria-label="Следующий шаг">→</button>
-          </div>
-          <button className="done-button" type="button" onClick={next} disabled={stepIndex === tutorial.steps.length - 1}>Готово, следующий шаг</button>
-          <p className="shortcut-hint">← → шаги · пробел — автопоказ</p>
-        </aside>
+            <article className="instruction-card live-instruction" key={displayStep.id}>
+              <p className="action-label">{displayStep.controls.length ? actionLabels[displayStep.action] : "Спросите голосом"}</p>
+              <h3>{displayStep.title}</h3>
+              <p>{displayStep.instruction}</p>
+              {displayStep.controls.length > 0 && (
+                <div className="target-chips">
+                  {displayStep.controls.map((id) => (
+                    <button type="button" key={id} onClick={() => handleControlPress(id)}>
+                      <span aria-hidden="true" /> {controlById.get(id)?.label ?? id}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {displayStep.note && <p className="step-note">{displayStep.note}</p>}
+            </article>
+
+            {liveTranscript && <p className="live-transcript"><span>Тренер</span>{liveTranscript}</p>}
+            {liveError && <p className="live-error" role="alert">{liveError}</p>}
+
+            {liveStatus === "idle" || liveStatus === "error" ? (
+              <button className="live-primary" type="button" onClick={startLive}>
+                {liveStatus === "error" ? "Повторить подключение" : "Начать разговор"}
+              </button>
+            ) : (
+              <button className="live-primary stop" type="button" onClick={stopLive}>
+                Завершить разговор
+              </button>
+            )}
+            <p className="live-privacy">Аудио идёт напрямую в realtime-сессию и не записывается приложением.</p>
+          </aside>
+        ) : (
+          <aside className="lesson-panel" aria-label="Текущий урок">
+            <div className="lesson-heading">
+              <div>
+                <p className="kicker">Сейчас</p>
+                <h2>{tutorial.title}</h2>
+              </div>
+              <span className="step-count">{stepIndex + 1}/{tutorial.steps.length}</span>
+            </div>
+            <div className="progress-track" aria-label={`Прогресс ${Math.round(progress)}%`}><i style={{ width: `${progress}%` }} /></div>
+
+            <article className="instruction-card" key={currentStep.id}>
+              <p className="action-label">{actionLabels[currentStep.action]}</p>
+              <h3>{currentStep.title}</h3>
+              <p>{currentStep.instruction}</p>
+              <div className="target-chips">
+                {currentStep.controls.map((id) => (
+                  <button type="button" key={id} onClick={() => handleControlPress(id)}>
+                    <span aria-hidden="true" /> {controlById.get(id)?.label ?? id}
+                  </button>
+                ))}
+              </div>
+              {currentStep.note && <p className="step-note">{currentStep.note}</p>}
+            </article>
+
+            <div className="player-controls">
+              <button type="button" onClick={previous} disabled={stepIndex === 0} aria-label="Предыдущий шаг">←</button>
+              <button className="play-toggle" type="button" onClick={() => setIsPlaying((value) => !value)} aria-label={isPlaying ? "Пауза" : "Автопоказ"}>
+                {isPlaying ? "Пауза" : "Авто"}
+              </button>
+              <button type="button" onClick={next} disabled={stepIndex === tutorial.steps.length - 1} aria-label="Следующий шаг">→</button>
+            </div>
+            <button className="done-button" type="button" onClick={next} disabled={stepIndex === tutorial.steps.length - 1}>Готово, следующий шаг</button>
+            <p className="shortcut-hint">← → шаги · пробел — автопоказ</p>
+          </aside>
+        )}
       </div>
       )}
 
